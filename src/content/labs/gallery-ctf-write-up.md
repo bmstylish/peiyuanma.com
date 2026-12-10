@@ -14,7 +14,9 @@ status: complete
 draft: false
 ---
 
-This challenge was a gallery app, and we were given the source code. The main idea was to use SQL injection to control which file the server read, then get its contents from the page.
+This was a web challenge involving a gallery app that displayed different images depending on the ID in the URL. We were given the source code, which showed that the filenames of the images were stored in a SQL database.
+
+The main idea behind this challenge was to use SQL injection to control which file the server read, then get its contents from the page.
 
 The hardest part for me was discovering `/proc/self/environ`. This was my first time coming across symlinks, and I got help from other people to understand how they worked and why that path was useful.
 
