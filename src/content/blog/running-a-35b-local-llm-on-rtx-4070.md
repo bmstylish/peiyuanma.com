@@ -22,12 +22,13 @@ Considering how much I already use AI in my day-to-day workflow, I was curious a
 I also wanted to better understand how LLMs actually operate, particularly when it comes to inference, quantisation and hardware requirements.
 
 ## Hardware
-| Component | Specification |
-|---|---|
-| CPU | Intel i7-12700F |
-| GPU | RTX 4070 12GB |
-| RAM | 32GB DDR4-3200 |
-| OS | Windows |
+
+| Component | Specification   |
+| --------- | --------------- |
+| CPU       | Intel i7-12700F |
+| GPU       | RTX 4070 12GB   |
+| RAM       | 32GB DDR4-3200  |
+| OS        | Windows         |
 
 ## Choosing a Model
 
@@ -39,7 +40,7 @@ Naturally, my next question was how I was supposed to fit a 35B model onto a gra
 
 This led me down a rabbit hole looking into Mixture of Experts (MoE) models and quantisation.
 
-I eventually settled on **Qwen3.5-35B-A3B Q4_K_M**.
+I eventually settled on Qwen3.5-35B-A3B Q4_K_M.
 
 Despite having approximately 35 billion parameters, the model only activates around 3 billion parameters per token. Combined with quantisation and CPU offloading, this made running the model on my hardware achievable.
 
@@ -49,12 +50,12 @@ The model itself was still around 22GB.
 
 I decided to go with the following stack.
 
-| Component | Purpose |
-|---|---|
-| Qwen3.5-35B-A3B | Language model |
-| llama.cpp | Local inference engine |
-| CUDA | GPU acceleration |
-| Pi | AI agent harness |
+| Component       | Purpose                |
+| --------------- | ---------------------- |
+| Qwen3.5-35B-A3B | Language model         |
+| llama.cpp       | Local inference engine |
+| CUDA            | GPU acceleration       |
+| Pi              | AI agent harness       |
 
 Pi communicates with llama.cpp through an OpenAI-compatible API hosted locally on `127.0.0.1:8088`.
 
@@ -66,10 +67,12 @@ After two failed attempts at automating the installation through PowerShell, I g
 
 Once installed, I verified that llama.cpp could detect my GPU.
 
-    .\llama-server.exe --list-devices
+```
+.\llama-server.exe --list-devices
 
-    Available devices:
-      CUDA0: NVIDIA GeForce RTX 4070 (12281 MiB, 11106 MiB free)
+Available devices:
+  CUDA0: NVIDIA GeForce RTX 4070 (12281 MiB, 11106 MiB free)
+```
 
 I configured a 16K context window and allowed llama.cpp to automatically distribute the model between my GPU and system memory.
 
@@ -83,11 +86,11 @@ Then I checked my memory usage.
 
 ## Running Out of RAM
 
-| Resource | Without Qwen | With Qwen |
-|---|---:|---:|
-| RAM usage | 11.38GB | 31.29GB |
-| Available RAM | 20.44GB | 0.53GB |
-| VRAM usage | ~1.15GB | 10.92GB |
+| Resource      | Without Qwen | With Qwen |
+| ------------- | ------------ | --------- |
+| RAM usage     | 11.38GB      | 31.29GB   |
+| Available RAM | 20.44GB      | 0.53GB    |
+| VRAM usage    | ~1.15GB      | 10.92GB   |
 
 I had essentially turned my computer into a dedicated inference server.
 
@@ -95,11 +98,11 @@ Sure, I could close my browser, Discord and everything else running in the backg
 
 I spent some time experimenting with different configurations, including:
 
-- KV cache quantisation
-- Flash Attention
-- Disabling weight repacking
-- Memory mapping
-- GPU offloading
+* KV cache quantisation
+* Flash Attention
+* Disabling weight repacking
+* Memory mapping
+* GPU offloading
 
 At one point, llama.cpp suggested disabling memory mapping for better performance. Following its recommendation immediately resulted in a memory allocation failure.
 
@@ -107,11 +110,11 @@ Back to memory mapping it was.
 
 ### Results
 
-| Configuration | Prompt Processing | Generation | Available RAM |
-|---|---:|---:|---:|
-| Original | 60.59 t/s | 25.65 t/s | 0.53GB |
-| Q8 Cache + Flash Attention | 29.59 t/s | 25.30 t/s | 0.44GB |
-| Q8 Cache + No Repack | 42.46 t/s | 27.76 t/s | 0.80GB |
+| Configuration              | Prompt Processing | Generation | Available RAM |
+| -------------------------- | ----------------- | ---------- | ------------- |
+| Original                   | 60.59 t/s         | 25.65 t/s  | 0.53GB        |
+| Q8 Cache + Flash Attention | 29.59 t/s         | 25.30 t/s  | 0.44GB        |
+| Q8 Cache + No Repack       | 42.46 t/s         | 27.76 t/s  | 0.80GB        |
 
 These were individual tests rather than controlled benchmarks, but it became fairly obvious that system memory was going to be my biggest limitation.
 
@@ -129,8 +132,10 @@ Once I confirmed that tool calling was working, I gave it another task.
 
 Pi created the file, executed it and returned the following output.
 
-    $ python hello.py
-    Local AI is working
+```
+$ python hello.py
+Local AI is working
+```
 
 Probably the most effort I've ever put into getting Python to print a single line.
 
@@ -142,17 +147,19 @@ I didn't particularly want to manually start the inference server and configure 
 
 The launcher handles:
 
-- Starting llama.cpp
-- Checking server availability
-- Loading my preferred model
-- Launching Pi in my workspace
-- Automatically unloading the model after 10 minutes of inactivity
+* Starting llama.cpp
+* Checking server availability
+* Loading my preferred model
+* Launching Pi in my workspace
+* Automatically unloading the model after 10 minutes of inactivity
 
 The last feature was particularly important considering how much memory the model consumed.
 
 Thankfully, llama.cpp already supports this through a single argument.
 
-    --sleep-idle-seconds 600
+```
+--sleep-idle-seconds 600
+```
 
 This allows the model to be unloaded from memory when idle and automatically reloaded when another request is received.
 
